@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Lazy Poet's Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, personal, a book on a desk at night
+   IDEA: a worn leather journal you pick up and leaf through
+   PICTURE: the book itself, pages that curl as they turn
+   COLOUR and TYPE: dark walnut desk, aged cream paper, IM Fell English
+   LAYOUT: book centred and as large as the screen allows, a slim control bar under it */
+:root{color-scheme:dark;--desk:#1b120b;--ink:#efe2c6;--dim:#b9a582;--line:rgba(239,226,198,.18)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% 40%,#2c1d12 0%,var(--desk) 70%);color:var(--ink);font:16px/1.5 'IM Fell English',Georgia,serif;overflow-x:clip;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px 12px 20px;min-height:100vh}
+#stage{width:min(1340px,96vw,calc((100vh - 150px) * 1340 / 840));aspect-ratio:1340/840;display:flex;align-items:center;justify-content:center;position:relative}
+#book{width:100%;height:100%}
+.pg{background:#e6d6b4;overflow:hidden}.pg img{display:block;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none}
+#turn{display:none;color:var(--dim);font-style:italic;font-size:15px;text-align:center}
+@media (orientation:portrait) and (max-width:760px) and (pointer:coarse){#turn{display:block}}
+#load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--dim);font-style:italic;font-size:18px}
+#bar{width:min(100%,560px);height:2px;background:var(--line);border-radius:2px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--dim);transition:width .2s}
+nav{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;width:min(100%,720px)}
+button,select{font:inherit;color:var(--ink);background:rgba(239,226,198,.06);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 16px;cursor:pointer}
+button:hover,select:hover{background:rgba(239,226,198,.12)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--dim);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+select{max-width:min(62vw,340px);font-size:16px}
+select option{background:#2a1c13;color:var(--ink)}
+#where{color:var(--dim);font-style:italic;font-size:15px;text-align:center;width:100%}
+@media (prefers-reduced-motion:reduce){#bar i{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="load"><span id="loadtxt">Opening the journal…</span><div id="bar"><i></i></div></div>
+  <div id="book" aria-label="The Lazy Poet's Journal, a book you can page through"></div>
+</div>
+<div id="turn">Turn your phone sideways for a bigger view</div>
+<nav>
+  <button id="prev" type="button" aria-label="Previous page">&larr; Back</button>
+  <select id="toc" aria-label="Go to a piece"></select>
+  <button id="next" type="button" aria-label="Next page">Next &rarr;</button>
+  <div id="where">Click a page or swipe to turn it</div>
+</nav>
+<script src="page-flip.browser.js"></script>
+<script>
+{
+const PAGES=["pages/p001.jpg", "pages/p002.jpg", "pages/p003.jpg", "pages/p004.jpg", "pages/p005.jpg", "pages/p006.jpg", "pages/p007.jpg", "pages/p008.jpg", "pages/p009.jpg", "pages/p010.jpg", "pages/p011.jpg", "pages/p012.jpg", "pages/p013.jpg", "pages/p014.jpg", "pages/p015.jpg", "pages/p016.jpg", "pages/p017.jpg", "pages/p018.jpg", "pages/p019.jpg", "pages/p020.jpg", "pages/p021.jpg", "pages/p022.jpg", "pages/p023.jpg", "pages/p024.jpg", "pages/p025.jpg", "pages/p026.jpg", "pages/p027.jpg", "pages/p028.jpg", "pages/p029.jpg", "pages/p030.jpg", "pages/p031.jpg", "pages/p032.jpg", "pages/p033.jpg", "pages/p034.jpg", "pages/p035.jpg", "pages/p036.jpg", "pages/p037.jpg", "pages/p038.jpg", "pages/p039.jpg", "pages/p040.jpg", "pages/p041.jpg", "pages/p042.jpg", "pages/p043.jpg", "pages/p044.jpg", "pages/p045.jpg", "pages/p046.jpg", "pages/p047.jpg", "pages/p048.jpg", "pages/p049.jpg", "pages/p050.jpg", "pages/p051.jpg", "pages/p052.jpg", "pages/p053.jpg", "pages/p054.jpg", "pages/p055.jpg", "pages/p056.jpg", "pages/p057.jpg", "pages/p058.jpg", "pages/p059.jpg", "pages/p060.jpg", "pages/p061.jpg", "pages/p062.jpg", "pages/p063.jpg", "pages/p064.jpg", "pages/p065.jpg", "pages/p066.jpg", "pages/p067.jpg", "pages/p068.jpg", "pages/p069.jpg", "pages/p070.jpg", "pages/p071.jpg", "pages/p072.jpg", "pages/p073.jpg", "pages/p074.jpg", "pages/p075.jpg", "pages/p076.jpg", "pages/p077.jpg", "pages/p078.jpg", "pages/p079.jpg", "pages/p080.jpg", "pages/p081.jpg", "pages/p082.jpg", "pages/p083.jpg", "pages/p084.jpg", "pages/p085.jpg", "pages/p086.jpg", "pages/p087.jpg", "pages/p088.jpg", "pages/p089.jpg", "pages/p090.jpg", "pages/p091.jpg", "pages/p092.jpg", "pages/p093.jpg", "pages/p094.jpg"];
+const LABELS=["Cover", "Title page", "Title page", "Hadith", "Hadith", "Lonely Traveler", "Lonely Traveler", "Who I Am", "Who I Am", "Who I Am", "Who I Am", "Fireflies", "Fireflies", "Fireflies", "Fireflies", "Chaliyar", "Chaliyar", "An Angel Without Wings", "An Angel Without Wings", "An Angel Without Wings", "An Angel Without Wings", "My Second Mother", "My Second Mother", "My Second Mother", "My Second Mother", "Yet I Know You", "Yet I Know You", "Seeking Light", "Seeking Light", "Seeking Light", "Seeking Light", "A Beautiful Trauma", "A Beautiful Trauma", "Heart of an Osprey", "Heart of an Osprey", "It Had Been So Long", "It Had Been So Long", "It Had Been So Long", "It Had Been So Long", "It Had Been So Long", "It Had Been So Long", "It Had Been So Long", "It Had Been So Long", "It Had Been So Long", "It Had Been So Long", "Unfathomable", "Unfathomable", "The Grace of the Sea", "The Grace of the Sea", "The Grace of the Sea", "The Grace of the Sea", "The Grace of the Sea", "The Grace of the Sea", "The Little Boy", "The Little Boy", "Sirius", "Sirius", "Was It Not Yesterday?", "Was It Not Yesterday?", "Was It Not Yesterday?", "Was It Not Yesterday?", "It Happens When It Happens", "It Happens When It Happens", "It Happens When It Happens", "It Happens When It Happens", "Espresso Your Feelings", "Espresso Your Feelings", "Espresso Your Feelings", "Espresso Your Feelings", "The Storyteller", "The Storyteller", "The Storyteller", "The Storyteller", "You're Not Alone", "You're Not Alone", "You're Not Alone", "You're Not Alone", "You Don't Know How Lucky You Are", "You Don't Know How Lucky You Are", "You Don't Know How Lucky You Are", "You Don't Know How Lucky You Are", "Early Works", "Early Works", "When the Clouds Cry", "When the Clouds Cry", "Under the Shade of a Tree", "Under the Shade of a Tree", "Life's Beautiful, They Say", "Life's Beautiful, They Say", "I Carry You", "I Carry You", "I Write Again", "I Write Again", "Back cover"];
+const TOC=[["Cover", 0], ["Title page", 1], ["Hadith", 3], ["Lonely Traveler", 5], ["Who I Am", 7], ["Fireflies", 11], ["Chaliyar", 15], ["An Angel Without Wings", 17], ["My Second Mother", 21], ["Yet I Know You", 25], ["Seeking Light", 27], ["A Beautiful Trauma", 31], ["Heart of an Osprey", 33], ["It Had Been So Long", 35], ["Unfathomable", 45], ["The Grace of the Sea", 47], ["The Little Boy", 53], ["Sirius", 55], ["Was It Not Yesterday?", 57], ["It Happens When It Happens", 61], ["Espresso Your Feelings", 65], ["The Storyteller", 69], ["You're Not Alone", 73], ["You Don't Know How Lucky You Are", 77], ["Early Works", 81], ["When the Clouds Cry", 83], ["Under the Shade of a Tree", 85], ["Life's Beautiful, They Say", 87], ["I Carry You", 89], ["I Write Again", 91]];
+const stage=document.getElementById('stage'),bookEl=document.getElementById('book'),loadEl=document.getElementById('load'),bar=document.querySelector('#bar i'),loadtxt=document.getElementById('loadtxt');
+const prev=document.getElementById('prev'),next=document.getElementById('next'),toc=document.getElementById('toc'),where=document.getElementById('where');
+toc.innerHTML=TOC.map(([t,i])=>'<option value="'+i+'">'+t.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</option>').join('');
+let pf=null;
+bookEl.innerHTML=PAGES.map((src,i)=>'<div class="pg"'+((i===0||i===PAGES.length-1)?' data-density="hard"':'')+'><img src="'+src+'" alt="Page '+(i+1)+'" decoding="async"'+(i>8?' loading="lazy"':'')+'></div>').join('');
+const firstImgs=[...bookEl.querySelectorAll('img')].slice(0,7);
+let done=0;
+const ready=Promise.all(firstImgs.map(im=>new Promise(res=>{const f=()=>{done++;bar.style.width=(done/firstImgs.length*100)+'%';res()};im.complete?f():(im.onload=im.onerror=f)})));
+ready.then(()=>{
+  pf=new St.PageFlip(bookEl,{width:670,height:840,size:'stretch',minWidth:150,maxWidth:670,minHeight:188,maxHeight:840,showCover:true,usePortrait:false,maxShadowOpacity:.45,flippingTime:900,mobileScrollSupport:false,drawShadow:true});
+  pf.loadFromHTML(bookEl.querySelectorAll('.pg'));
+  loadEl.style.display='none';
+  const update=()=>{
+    const i=pf.getCurrentPageIndex();
+    prev.disabled=i<=0; next.disabled=i>=PAGES.length-1;
+    const l=LABELS[i]; where.textContent=(l==='Cover'?'Click a page or swipe to turn it':l);
+    let best=0; TOC.forEach(([t,p],k)=>{if(p<=i+1)best=k}); toc.selectedIndex=best;
+  };
+  pf.on('flip',update);
+  update();
+});
+prev.addEventListener('click',()=>pf&&pf.flipPrev());
+next.addEventListener('click',()=>pf&&pf.flipNext());
+toc.addEventListener('change',()=>{if(!pf)return;const t=+toc.value;pf.flip(t%2===0&&t>0?t-1:t)});
+document.addEventListener('keydown',e=>{if(!pf||e.target===toc)return;if(e.key==='ArrowRight'){pf.flipNext();e.preventDefault()}if(e.key==='ArrowLeft'){pf.flipPrev();e.preventDefault()}});
+}
+</script>
+</body>
+</html>
