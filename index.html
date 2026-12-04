@@ -34,6 +34,7 @@ select option{background:#2a1c13;color:var(--ink)}
 #goto{display:flex;align-items:center;gap:6px;color:var(--dim)}#goto input{font:inherit;width:64px;min-height:44px;padding:0 8px;color:var(--ink);background:rgba(239,226,198,.06);border:1px solid var(--line);border-radius:8px;font-size:16px}#goto input:focus-visible{outline:2px solid var(--dim);outline-offset:2px}
 .hot{position:absolute;display:block;border-radius:4px;cursor:pointer;z-index:2}.hot:hover,.hot:focus-visible{background:rgba(90,60,30,.10);outline:none}
 #where{color:var(--dim);font-style:italic;font-size:15px;text-align:center;width:100%}
+@media (max-height:520px){body{gap:6px;padding:6px 8px 6px}#stage{width:min(1340px,96vw,calc((100vh - 64px) * 1340 / 840))}nav{flex-wrap:nowrap;gap:6px;width:auto;max-width:100%}nav button,nav select,#goto input{min-height:40px;padding:0 10px;font-size:15px}#goto label{display:none}#goto input{width:52px}select{max-width:34vw}#where,#turn{display:none !important}}
 @media (prefers-reduced-motion:reduce){#bar i{transition:none}}
 </style>
 </head>
@@ -45,9 +46,11 @@ select option{background:#2a1c13;color:var(--ink)}
 <div id="turn">Turn your phone sideways for a bigger view</div>
 <nav>
   <button id="prev" type="button" aria-label="Previous page">&larr; Back</button>
+  <button id="tocbtn" type="button" aria-label="Go to the contents page">Contents</button>
   <select id="toc" aria-label="Go to a piece"></select>
   <form id="goto" autocomplete="off"><label for="pgnum">Page</label><input id="pgnum" type="number" inputmode="numeric" min="1" max="120" placeholder="#"><button type="submit">Go</button></form>
   <button id="next" type="button" aria-label="Next page">Next &rarr;</button>
+  <button id="sndbtn" type="button" aria-pressed="true" aria-label="Turn page sounds off">Sound on</button>
   <div id="where">Click a page or swipe to turn it</div>
 </nav>
 <script src="page-flip.browser.js"></script>
@@ -62,6 +65,40 @@ const prev=document.getElementById('prev'),next=document.getElementById('next'),
 const escH=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 toc.innerHTML='<option value="0">Cover</option><option value="'+(HOT.contentsLeft)+'">Contents</option>'+TOC.map(([sec,items])=>'<optgroup label="'+escH(sec)+'">'+items.map(([t,n,i])=>'<option value="'+i+'">'+escH(t)+' \u00b7 '+n+'</option>').join('')+'</optgroup>').join('');
 const STARTS=[[0,0],[HOT.contentsLeft,1]];let k=2;TOC.forEach(([s,items])=>items.forEach(([t,n,i])=>{STARTS.push([i,k++])}));
+
+// page sounds, made in the browser (no audio files)
+let AC=null, soundOn=true;
+try{ if(localStorage.getItem('lpj-sound')==='off') soundOn=false; }catch(e){}
+const sndbtn=document.getElementById('sndbtn');
+const showSnd=()=>{sndbtn.textContent=soundOn?'Sound on':'Sound off';sndbtn.setAttribute('aria-pressed',soundOn);sndbtn.setAttribute('aria-label',soundOn?'Turn page sounds off':'Turn page sounds on')};
+showSnd();
+const wake=()=>{ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null} } if(AC&&AC.state==='suspended') AC.resume(); };
+['pointerdown','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,wake,{passive:true}));
+sndbtn.addEventListener('click',()=>{soundOn=!soundOn;showSnd();try{localStorage.setItem('lpj-sound',soundOn?'on':'off')}catch(e){}});
+const noise=(dur)=>{const n=Math.floor(AC.sampleRate*dur),b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);let last=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;last=(last+0.06*w)/1.06;d[i]=w*0.6+last*2.4}const s=AC.createBufferSource();s.buffer=b;return s};
+function pageSound(){
+  if(!soundOn||!AC) return; const t=AC.currentTime;
+  const src=noise(0.55), bp=AC.createBiquadFilter(), g=AC.createGain();
+  bp.type='bandpass'; bp.Q.value=0.9; bp.frequency.setValueAtTime(900,t); bp.frequency.exponentialRampToValueAtTime(3200,t+0.22); bp.frequency.exponentialRampToValueAtTime(1400,t+0.5);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.22,t+0.06); g.gain.exponentialRampToValueAtTime(0.08,t+0.25); g.gain.exponentialRampToValueAtTime(0.0001,t+0.55);
+  src.connect(bp).connect(g).connect(AC.destination); src.start(t); src.stop(t+0.56);
+  const c=noise(0.08), hp=AC.createBiquadFilter(), g2=AC.createGain(); hp.type='highpass'; hp.frequency.value=2500;
+  g2.gain.setValueAtTime(0.0001,t+0.42); g2.gain.exponentialRampToValueAtTime(0.12,t+0.44); g2.gain.exponentialRampToValueAtTime(0.0001,t+0.5);
+  c.connect(hp).connect(g2).connect(AC.destination); c.start(t+0.42); c.stop(t+0.51);
+}
+function coverSound(){
+  if(!soundOn||!AC) return; const t=AC.currentTime;
+  const src=noise(0.9), lp=AC.createBiquadFilter(), g=AC.createGain();
+  lp.type='lowpass'; lp.frequency.setValueAtTime(600,t); lp.frequency.exponentialRampToValueAtTime(260,t+0.8);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.18,t+0.12); g.gain.exponentialRampToValueAtTime(0.06,t+0.6); g.gain.exponentialRampToValueAtTime(0.0001,t+0.9);
+  src.connect(lp).connect(g).connect(AC.destination); src.start(t); src.stop(t+0.91);
+  const o=AC.createOscillator(), og=AC.createGain(), ol=AC.createBiquadFilter(); o.type='sawtooth'; o.frequency.setValueAtTime(70,t+0.05); o.frequency.linearRampToValueAtTime(55,t+0.35);
+  ol.type='lowpass'; ol.frequency.value=400; og.gain.setValueAtTime(0.0001,t+0.05); og.gain.exponentialRampToValueAtTime(0.035,t+0.12); og.gain.exponentialRampToValueAtTime(0.0001,t+0.4);
+  o.connect(ol).connect(og).connect(AC.destination); o.start(t+0.05); o.stop(t+0.42);
+  const th=noise(0.12), tl=AC.createBiquadFilter(), tg=AC.createGain(); tl.type='lowpass'; tl.frequency.value=180;
+  tg.gain.setValueAtTime(0.0001,t+0.78); tg.gain.exponentialRampToValueAtTime(0.5,t+0.8); tg.gain.exponentialRampToValueAtTime(0.0001,t+0.9);
+  th.connect(tl).connect(tg).connect(AC.destination); th.start(t+0.78); th.stop(t+0.91);
+}
 let pf=null;
 const hotFor=i=>HOT.hot.filter(h=>HOT.contentsLeft+(h.side==='R'?1:0)===i).map(h=>'<a class="hot" href="#" data-t="'+h.target+'" style="left:'+(h.x/6.7)+'%;top:'+(h.y/8.4)+'%;width:'+(h.w/6.7)+'%;height:'+(h.h/8.4)+'%" aria-label="Go to '+escH(LABELS[h.target]||'')+'"></a>').join('');
 bookEl.innerHTML=PAGES.map((src,i)=>'<div class="pg" style="position:relative"'+((i===0||i===PAGES.length-1)?' data-density="hard"':'')+'><img src="'+src+'" alt="Page '+(i+1)+'" decoding="async"'+(i>8?' loading="lazy"':'')+'>'+hotFor(i)+'</div>').join('');
@@ -79,10 +116,13 @@ ready.then(()=>{
     const l=LABELS[i]; where.textContent=(l==='Cover'?'Click a page or swipe to turn it':l+(i>=2&&i<PAGES.length-1?' \u00b7 pages '+(i%2?i-1:i-2)+'\u2013'+(i%2?i:i-1):''));
     let best=0; STARTS.forEach(([p,k])=>{if(p<=i+1)best=k}); toc.selectedIndex=best;
   };
+  let lastIdx=0;
+  pf.on('changeState',e=>{ if(e.data==='flipping'||e.data==='user_fold'){ if(e.data==='user_fold'&&pf._snd) return; pf._snd=true; const i=pf.getCurrentPageIndex(); (i===0||i>=PAGES.length-2)?coverSound():pageSound(); } if(e.data==='read') pf._snd=false; });
   pf.on('flip',update);
   update();
 });
 prev.addEventListener('click',()=>pf&&pf.flipPrev());
+document.getElementById('tocbtn').addEventListener('click',()=>pf&&pf.flip(HOT.contentsLeft));
 next.addEventListener('click',()=>pf&&pf.flipNext());
 toc.addEventListener('change',()=>{if(!pf)return;pf.flip(+toc.value)});
 document.getElementById('goto').addEventListener('submit',e=>{e.preventDefault();if(!pf)return;const inp=document.getElementById('pgnum');let n=parseInt(inp.value,10);if(isNaN(n))return;n=Math.max(1,Math.min(PAGES.length-2,n));inp.value=n;pf.flip(n+1);inp.blur()});
