@@ -50,7 +50,6 @@ select option{background:#2a1c13;color:var(--ink)}
   <select id="toc" aria-label="Go to a piece"></select>
   <form id="goto" autocomplete="off"><label for="pgnum">Page</label><input id="pgnum" type="number" inputmode="numeric" min="1" max="120" placeholder="#"><button type="submit">Go</button></form>
   <button id="next" type="button" aria-label="Next page">Next &rarr;</button>
-  <button id="rainbtn" type="button" aria-pressed="false" aria-label="Turn rain sound on">Rain off</button>
   <button id="sndbtn" type="button" aria-pressed="true" aria-label="Turn page sounds off">Sound on</button>
   <div id="where">Click a page or swipe to turn it</div>
 </nav>
@@ -73,7 +72,9 @@ try{ if(localStorage.getItem('lpj-sound')==='off') soundOn=false; }catch(e){}
 const sndbtn=document.getElementById('sndbtn');
 const showSnd=()=>{sndbtn.textContent=soundOn?'Sound on':'Sound off';sndbtn.setAttribute('aria-pressed',soundOn);sndbtn.setAttribute('aria-label',soundOn?'Turn page sounds off':'Turn page sounds on')};
 showSnd();
-const wake=()=>{ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null} } if(AC&&AC.state==='suspended') AC.resume(); };
+let pageBuf=null, loading=false;
+const loadPage=()=>{ if(loading||!AC) return; loading=true; fetch('page-turn.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>AC.decodeAudioData(b,ok,no))).then(buf=>{pageBuf=buf}).catch(()=>{}); };
+const wake=()=>{ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null} } if(AC&&AC.state==='suspended') AC.resume(); loadPage(); };
 ['pointerdown','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,wake,{passive:true}));
 sndbtn.addEventListener('click',()=>{soundOn=!soundOn;showSnd();try{localStorage.setItem('lpj-sound',soundOn?'on':'off')}catch(e){}});
 const noise=(dur)=>{const n=Math.floor(AC.sampleRate*dur),b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);let last=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;last=(last+0.06*w)/1.06;d[i]=w*0.6+last*2.4}const s=AC.createBufferSource();s.buffer=b;return s};
@@ -84,8 +85,11 @@ function crinkle(dur,density){
       for(let k=0;k<len&&i+k<n;k++){d[i+k]+=a*Math.sin(Math.PI*k/len)*Math.exp(-k/(len/2))}}}
   const s=AC.createBufferSource();s.buffer=b;return s;
 }
+function playRec(rate,gain,lpHz){ const t=AC.currentTime, src=AC.createBufferSource(), g=AC.createGain(); src.buffer=pageBuf; src.playbackRate.value=rate; g.gain.value=gain;
+  if(lpHz){ const lp=AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=lpHz; src.connect(lp).connect(g); } else src.connect(g);
+  g.connect(AC.destination); src.start(t); }
 function pageSound(){
-  if(!soundOn||!AC) return; const t=AC.currentTime;
+  if(!soundOn||!AC) return; if(pageBuf){ playRec(1,1.4,0); return; } const t=AC.currentTime;
   const body=noise(0.32), bp=AC.createBiquadFilter(), lp0=AC.createBiquadFilter(), g0=AC.createGain();
   bp.type='bandpass'; bp.frequency.value=700; bp.Q.value=0.7; lp0.type='lowpass'; lp0.frequency.value=1600;
   g0.gain.setValueAtTime(0.0001,t); g0.gain.exponentialRampToValueAtTime(0.07,t+0.1); g0.gain.exponentialRampToValueAtTime(0.0001,t+0.32);
@@ -98,50 +102,14 @@ function pageSound(){
   f.connect(flp).connect(g2).connect(AC.destination); f.start(t+0.24); f.stop(t+0.37);
 }
 function coverSound(){
-  if(!soundOn||!AC) return; const t=AC.currentTime;
-  const src=noise(0.7), lp=AC.createBiquadFilter(), g=AC.createGain();
+  if(!soundOn||!AC) return;
+  if(pageBuf){ playRec(0.72,1.3,1500); return; }
+  const t=AC.currentTime, src=noise(0.7), lp=AC.createBiquadFilter(), g=AC.createGain();
   lp.type='lowpass'; lp.frequency.setValueAtTime(500,t); lp.frequency.exponentialRampToValueAtTime(200,t+0.6);
-  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.09,t+0.15); g.gain.exponentialRampToValueAtTime(0.0001,t+0.7);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.07,t+0.2); g.gain.exponentialRampToValueAtTime(0.0001,t+0.7);
   src.connect(lp).connect(g).connect(AC.destination); src.start(t); src.stop(t+0.71);
-  const th=noise(0.14), tl=AC.createBiquadFilter(), tg=AC.createGain(); tl.type='lowpass'; tl.frequency.value=150;
-  tg.gain.setValueAtTime(0.0001,t+0.58); tg.gain.exponentialRampToValueAtTime(0.3,t+0.6); tg.gain.exponentialRampToValueAtTime(0.0001,t+0.72);
-  th.connect(tl).connect(tg).connect(AC.destination); th.start(t+0.58); th.stop(t+0.73);
 }
 
-// soft rain, made in the browser, off unless the reader turns it on
-let rainOn=false, rainSrc=null, rainGain=null, rainBuf=null;
-try{ if(localStorage.getItem('lpj-rain')==='on') rainOn=true; }catch(e){}
-const rainbtn=document.getElementById('rainbtn');
-const showRain=()=>{rainbtn.textContent=rainOn?'Rain on':'Rain off';rainbtn.setAttribute('aria-pressed',rainOn);rainbtn.setAttribute('aria-label',rainOn?'Turn rain sound off':'Turn rain sound on')};
-showRain();
-function makeRain(){
-  const sr=AC.sampleRate, n=Math.floor(sr*6), b=AC.createBuffer(2,n,sr);
-  for(let ch=0;ch<2;ch++){
-    const d=b.getChannelData(ch); let l1=0,l2=0;
-    for(let i=0;i<n;i++){ const w=Math.random()*2-1; l1=l1*0.985+w*0.015; l2=l2*0.85+w*0.15; d[i]=(l2-l1)*0.6; }
-    const drops=Math.floor(6*45);
-    for(let k=0;k<drops;k++){
-      const at=Math.floor(Math.random()*(n-sr*0.03)), f=700+Math.random()*1300, amp=(Math.random()**3)*0.18+0.02, dec=sr*(0.006+Math.random()*0.014);
-      for(let j=0;j<dec*4;j++){ d[at+j]+=amp*Math.sin(2*Math.PI*f*j/sr)*Math.exp(-j/dec); }
-    }
-    const fade=Math.floor(sr*0.05); for(let i=0;i<fade;i++){ const m=i/fade; d[i]*=m; d[n-1-i]*=m; }
-  }
-  return b;
-}
-function startRain(){
-  if(!AC||rainSrc) return; if(!rainBuf) rainBuf=makeRain();
-  const t=AC.currentTime; rainSrc=AC.createBufferSource(); rainSrc.buffer=rainBuf; rainSrc.loop=true;
-  const lp=AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=2400;
-  rainGain=AC.createGain(); rainGain.gain.setValueAtTime(0.0001,t); rainGain.gain.exponentialRampToValueAtTime(0.09,t+2);
-  rainSrc.connect(lp).connect(rainGain).connect(AC.destination); rainSrc.start(t);
-}
-function stopRain(){
-  if(!rainSrc) return; const t=AC.currentTime, s=rainSrc;
-  rainGain.gain.cancelScheduledValues(t); rainGain.gain.setValueAtTime(rainGain.gain.value,t); rainGain.gain.exponentialRampToValueAtTime(0.0001,t+0.8);
-  s.stop(t+0.85); rainSrc=null;
-}
-rainbtn.addEventListener('click',()=>{ wake(); rainOn=!rainOn; showRain(); try{localStorage.setItem('lpj-rain',rainOn?'on':'off')}catch(e){} rainOn?startRain():stopRain(); });
-document.addEventListener('pointerdown',()=>{ if(rainOn&&!rainSrc){ wake(); startRain(); } },{passive:true});
 let pf=null;
 const hotFor=i=>HOT.hot.filter(h=>HOT.contentsLeft+(h.side==='R'?1:0)===i).map(h=>'<a class="hot" href="#" data-t="'+h.target+'" style="left:'+(h.x/6.7)+'%;top:'+(h.y/8.4)+'%;width:'+(h.w/6.7)+'%;height:'+(h.h/8.4)+'%" aria-label="Go to '+escH(LABELS[h.target]||'')+'"></a>').join('');
 bookEl.innerHTML=PAGES.map((src,i)=>'<div class="pg" style="position:relative"'+((i===0||i===PAGES.length-1)?' data-density="hard"':'')+'><img src="'+src+'" alt="Page '+(i+1)+'" decoding="async"'+(i>8?' loading="lazy"':'')+'>'+hotFor(i)+'</div>').join('');
