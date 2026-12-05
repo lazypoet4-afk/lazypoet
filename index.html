@@ -42,13 +42,38 @@ select option{background:#2a1c13;color:var(--ink)}
 #where{color:var(--dim);font-style:italic;font-size:15px;text-align:center;width:100%}
 @media (max-height:520px){body{gap:6px;padding:6px 8px 6px}#stage{width:min(1340px,96vw,calc((100vh - 64px) * 1340 / 840))}nav{flex-wrap:nowrap;gap:6px;width:auto;max-width:100%}nav button,nav select,#goto input{min-height:40px;padding:0 10px;font-size:15px}#goto label{display:none}#goto input{width:52px}select{max-width:34vw}#where,#turn{display:none !important}}
 body.fs{gap:6px;padding:6px 8px}body.fs #stage{width:min(1340px,98vw,calc((100vh - 64px) * 1340 / 840))}body.fs #where{display:none}
+#wrap{display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
+.rail{display:none;flex-direction:column;gap:10px;position:relative}
+.rail button{width:46px;height:46px;min-height:0;padding:0;display:grid;place-items:center;border-radius:12px}
+.rail svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#pgpop{display:none;position:absolute;left:56px;top:112px;gap:6px;padding:6px;background:#2a1c13;border:1px solid var(--line);border-radius:10px;z-index:10}
+#pgpop.open{display:flex}#pgpop input{font:inherit;width:72px;min-height:40px;padding:0 8px;color:var(--ink);background:rgba(239,226,198,.06);border:1px solid var(--line);border-radius:8px;font-size:16px}#pgpop button{min-height:40px;padding:0 12px}
+@media (orientation:landscape) and (max-height:600px){
+ .rail{display:flex} nav,#where,#turn,#tip{display:none !important}
+ body{padding:6px 8px;gap:0;justify-content:center}
+ #stage,body.fs #stage{width:min(1340px,calc(100vw - 132px),calc((100vh - 12px) * 1340 / 840))}
+}
+#book,#book *{touch-action:pan-x pan-y pinch-zoom !important}
 @media (prefers-reduced-motion:reduce){#bar i{transition:none}}
 </style>
 </head>
 <body>
+<div id="wrap">
+<div class="rail" id="railL">
+  <button type="button" data-for="prev" aria-label="Previous page" title="Back"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
+  <button type="button" data-for="tocbtn" aria-label="Go to the contents page" title="Contents"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg></button>
+  <button type="button" id="rpage" aria-label="Go to a page number" title="Go to page" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/></svg></button>
+  <form id="pgpop" autocomplete="off"><input id="rpgnum" type="number" inputmode="numeric" min="1" placeholder="Page" aria-label="Page number"><button type="submit">Go</button></form>
+</div>
 <div id="stage">
   <div id="load"><span id="loadtxt">Opening the journal…</span><div id="bar"><i></i></div></div>
   <div id="book" aria-label="The Lazy Poet's Journal, a book you can page through"></div>
+</div>
+<div class="rail" id="railR">
+  <button type="button" data-for="next" aria-label="Next page" title="Next"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  <button type="button" id="rfs" data-for="fsbtn" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button type="button" id="rsnd" data-for="sndbtn" aria-label="Sound on or off" title="Sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>
+</div>
 </div>
 <div id="turn">Turn your phone sideways for a bigger view</div>
 <nav>
@@ -139,6 +164,31 @@ fsbtn.addEventListener('click',async()=>{
 });
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{showFS();document.body.classList.toggle('fs',isFS());window.dispatchEvent(new Event('resize'))}));
 showFS();
+
+// side icon rails for phones held sideways
+const ICON={fs:'<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',fsx:'<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',snd:'<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',sndx:'<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m17 9 5 6M22 9l-5 6"/></svg>'};
+const rfs=document.getElementById('rfs'), rsnd=document.getElementById('rsnd'), rpage=document.getElementById('rpage'), pgpop=document.getElementById('pgpop');
+const updRail=()=>{ rsnd.innerHTML=soundOn?ICON.snd:ICON.sndx; rsnd.setAttribute('aria-label',soundOn?'Turn page sounds off':'Turn page sounds on'); rfs.innerHTML=isFS()?ICON.fsx:ICON.fs; rfs.setAttribute('aria-label',isFS()?'Leave full screen':'Read in full screen'); if(fsbtn.style.display==='none') rfs.style.display='none'; };
+document.querySelectorAll('.rail button[data-for]').forEach(b=>b.addEventListener('click',()=>{ document.getElementById(b.dataset.for).click(); setTimeout(updRail,50); }));
+rpage.addEventListener('click',()=>{ const o=pgpop.classList.toggle('open'); rpage.setAttribute('aria-expanded',o); if(o) document.getElementById('rpgnum').focus(); });
+pgpop.addEventListener('submit',e=>{ e.preventDefault(); const v=document.getElementById('rpgnum').value; if(!v) return; document.getElementById('pgnum').value=v; document.getElementById('goto').requestSubmit(); pgpop.classList.remove('open'); rpage.setAttribute('aria-expanded','false'); document.getElementById('rpgnum').blur(); });
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,updRail));
+updRail();
+
+// let readers pinch-zoom inside the book; while zoomed, one finger pans instead of turning pages
+let pinching=false;
+const zoomed=()=>!!(window.visualViewport&&window.visualViewport.scale>1.05);
+const hold=e=>{ e.stopImmediatePropagation(); };
+document.addEventListener('touchstart',e=>{
+  if(!e.target.closest||!e.target.closest('#book')) return;
+  if(e.touches.length>1||zoomed()){
+    pinching=pinching||e.touches.length>1; hold(e);
+    if(window.__pf&&window.__pf.ui){ window.__pf.ui.touchPoint=null; if(window.__pf.getState()!=='read'){ try{ window.__pf.userStop({x:0,y:0},true) }catch(_){} } }
+  }
+},{capture:true,passive:true});
+window.addEventListener('touchmove',e=>{ if(pinching||zoomed()) hold(e); },{capture:true,passive:true});
+window.addEventListener('touchend',e=>{ if(pinching||zoomed()){ hold(e); if(e.touches.length===0) pinching=false; } },{capture:true,passive:true});
+window.addEventListener('touchcancel',e=>{ if(pinching){ hold(e); if(e.touches.length===0) pinching=false; } },{capture:true,passive:true});
 let pf=null;
 const hotFor=i=>HOT.hot.filter(h=>HOT.contentsLeft+(h.side==='R'?1:0)===i).map(h=>'<a class="hot" href="#" data-t="'+h.target+'" style="left:'+(h.x/6.7)+'%;top:'+(h.y/8.4)+'%;width:'+(h.w/6.7)+'%;height:'+(h.h/8.4)+'%" aria-label="Go to '+escH(LABELS[h.target]||'')+'"></a>').join('');
 bookEl.innerHTML=PAGES.map((src,i)=>'<div class="pg" style="position:relative"'+((i===0||i===PAGES.length-1)?' data-density="hard"':'')+'><img src="'+src+'" alt="Page '+(i+1)+'" decoding="async"'+(i>8?' loading="lazy"':'')+'>'+hotFor(i)+'</div>').join('');
@@ -148,7 +198,7 @@ let done=0;
 const ready=Promise.all(firstImgs.map(im=>new Promise(res=>{const f=()=>{done++;bar.style.width=(done/firstImgs.length*100)+'%';res()};im.complete?f():(im.onload=im.onerror=f)})));
 ready.then(()=>{
   pf=new St.PageFlip(bookEl,{width:670,height:840,size:'stretch',minWidth:150,maxWidth:670,minHeight:188,maxHeight:840,showCover:true,usePortrait:false,maxShadowOpacity:.45,flippingTime:900,mobileScrollSupport:false,drawShadow:true});
-  pf.loadFromHTML(bookEl.querySelectorAll('.pg'));
+  pf.loadFromHTML(bookEl.querySelectorAll('.pg')); window.__pf=pf;
   loadEl.style.display='none';
   const update=()=>{
     const i=pf.getCurrentPageIndex();
@@ -166,7 +216,7 @@ document.getElementById('tocbtn').addEventListener('click',()=>pf&&pf.flip(HOT.c
 next.addEventListener('click',()=>pf&&pf.flipNext());
 toc.addEventListener('change',()=>{if(!pf)return;pf.flip(+toc.value)});
 document.getElementById('goto').addEventListener('submit',e=>{e.preventDefault();if(!pf)return;const inp=document.getElementById('pgnum');let n=parseInt(inp.value,10);if(isNaN(n))return;n=Math.max(1,Math.min(PAGES.length-2,n));inp.value=n;pf.flip(n+1);inp.blur()});
-document.addEventListener('keydown',e=>{if(!pf||e.target===toc||e.target.id==='pgnum')return;if(e.key==='ArrowRight'){pf.flipNext();e.preventDefault()}if(e.key==='ArrowLeft'){pf.flipPrev();e.preventDefault()}});
+document.addEventListener('keydown',e=>{if(!pf||e.target===toc||e.target.id==='pgnum'||e.target.id==='rpgnum')return;if(e.key==='ArrowRight'){pf.flipNext();e.preventDefault()}if(e.key==='ArrowLeft'){pf.flipPrev();e.preventDefault()}});
 }
 </script>
 </body>
