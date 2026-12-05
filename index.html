@@ -53,15 +53,16 @@ body.fs{gap:6px;padding:6px 8px}body.fs #stage{width:min(1340px,98vw,calc((100vh
  .rail{display:flex} nav,#where,#turn{display:none !important}
  body{padding:6px 8px;gap:0;justify-content:center}
  html,body{overflow:hidden} body{min-height:0;height:100vh;height:100dvh}
- #stage,body.fs #stage{width:min(1560px,calc(100vw - 128px),calc((100vh - 16px) * 1340 / 840));height:auto}
+ #stage,body.fs #stage{width:min(2680px,calc(100vw - 128px),calc((100vh - 16px) * 1340 / 840));height:auto}
 }
-#book,#book *{touch-action:manipulation !important;touch-action:pan-y pinch-zoom !important}
-body.zoomed #book,body.zoomed #book *{touch-action:auto !important}
+#stage,#stage *,#book,#book *{touch-action:none !important}
+#stage{will-change:transform;position:relative;z-index:1}
+.rail,#island,#tip{z-index:30}
 html,body{overscroll-behavior:none}
 #island{display:none}
 @media (orientation:landscape) and (pointer:fine){
  .rail{display:none !important}
- #stage,body.fs #stage{width:min(1680px,calc(100vw - 24px),calc((100vh - 16px) * 1340 / 840))}
+ #stage,body.fs #stage{width:min(2680px,calc(100vw - 24px),calc((100vh - 16px) * 1340 / 840))}
  #island{display:flex;position:fixed;left:50%;bottom:22px;transform:translate(-50%,8px);z-index:40;align-items:center;gap:4px;padding:6px 8px;border-radius:14px;background:rgba(24,16,10,.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(239,226,198,.14);box-shadow:0 8px 28px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
  #island.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
  #island button{width:36px;height:36px;min-height:0;padding:0;display:grid;place-items:center;border-radius:9px;border-color:transparent;background:transparent}
@@ -201,21 +202,50 @@ pgpop.addEventListener('submit',e=>{ e.preventDefault(); const v=document.getEle
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,updRail));
 updRail();
 
-// let readers pinch-zoom inside the book; while zoomed, one finger pans instead of turning pages
-let pinching=false;
-const zoomed=()=>!!(window.visualViewport&&window.visualViewport.scale>1.05);
-if(window.visualViewport) window.visualViewport.addEventListener('resize',()=>document.body.classList.toggle('zoomed',zoomed()));
-const hold=e=>{ e.stopImmediatePropagation(); };
+// our own pinch-zoom on the book (works the same on iPhone and Android)
+let zs=1, ztx=0, zty=0, pinch=null, pan=null, lastTap=0;
+const zoomEl=document.getElementById('stage');
+const applyZoom=()=>{ zoomEl.style.transformOrigin='0 0'; zoomEl.style.transform=zs>1?`translate(${ztx}px,${zty}px) scale(${zs})`:''; document.body.classList.toggle('zoomed',zs>1); };
+const clampPan=()=>{ const w=zoomEl.offsetWidth, h=zoomEl.offsetHeight; ztx=Math.min(0,Math.max(w-w*zs,ztx)); zty=Math.min(0,Math.max(h-h*zs,zty)); };
+const resetZoom=()=>{ zs=1; ztx=0; zty=0; applyZoom(); };
+const local=(t)=>{ const r=zoomEl.getBoundingClientRect(); return {x:(t.clientX-r.left)/zs, y:(t.clientY-r.top)/zs}; };
+const cancelFlipTouch=()=>{ const p=window.__pf; if(p&&p.ui){ p.ui.touchPoint=null; if(p.getState()!=='read'){ try{p.userStop({x:0,y:0},true)}catch(_){} } } };
+const inBook=e=>e.target.closest&&e.target.closest('#stage');
 document.addEventListener('touchstart',e=>{
-  if(!e.target.closest||!e.target.closest('#book')) return;
-  if(e.touches.length>1||zoomed()){
-    pinching=pinching||e.touches.length>1; hold(e);
-    if(window.__pf&&window.__pf.ui){ window.__pf.ui.touchPoint=null; if(window.__pf.getState()!=='read'){ try{ window.__pf.userStop({x:0,y:0},true) }catch(_){} } }
+  if(!inBook(e)) return;
+  if(e.touches.length===2){
+    e.preventDefault(); e.stopImmediatePropagation(); cancelFlipTouch();
+    const [a,b]=e.touches, r=zoomEl.getBoundingClientRect();
+    pinch={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY), s:zs, mx:(a.clientX+b.clientX)/2-r.left+ztx*0, my:(a.clientY+b.clientY)/2-r.top, tx:ztx, ty:zty}; pan=null; return;
   }
-},{capture:true,passive:true});
-window.addEventListener('touchmove',e=>{ if(pinching||zoomed()) hold(e); },{capture:true,passive:true});
-window.addEventListener('touchend',e=>{ if(pinching||zoomed()){ hold(e); if(e.touches.length===0) pinching=false; } },{capture:true,passive:true});
-window.addEventListener('touchcancel',e=>{ if(pinching){ hold(e); if(e.touches.length===0) pinching=false; } },{capture:true,passive:true});
+  if(zs>1&&e.touches.length===1){
+    e.preventDefault(); e.stopImmediatePropagation();
+    const now=Date.now(); if(now-lastTap<300){ resetZoom(); lastTap=0; pan=null; return; } lastTap=now;
+    pan={x:e.touches[0].clientX, y:e.touches[0].clientY, tx:ztx, ty:zty};
+  }
+},{capture:true,passive:false});
+window.addEventListener('touchmove',e=>{
+  if(pinch&&e.touches.length>=2){
+    e.preventDefault(); e.stopImmediatePropagation();
+    const [a,b]=e.touches, d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+    const ns=Math.min(4,Math.max(1,pinch.s*d/pinch.d));
+    const r0x=(pinch.mx-pinch.tx)/pinch.s, r0y=(pinch.my-pinch.ty)/pinch.s;
+    const base=zoomEl.getBoundingClientRect(); const mx=(a.clientX+b.clientX)/2-(base.left-ztx), my=(a.clientY+b.clientY)/2-(base.top-zty);
+    zs=ns; ztx=mx-r0x*ns; zty=my-r0y*ns; clampPan(); applyZoom(); return;
+  }
+  if(pan&&e.touches.length===1){
+    e.preventDefault(); e.stopImmediatePropagation();
+    ztx=pan.tx+(e.touches[0].clientX-pan.x); zty=pan.ty+(e.touches[0].clientY-pan.y); clampPan(); applyZoom();
+  }
+},{capture:true,passive:false});
+const endTouch=e=>{
+  if(pinch||pan){ e.stopImmediatePropagation(); }
+  if(pinch&&e.touches.length<2){ pinch=null; if(zs<1.05) resetZoom(); if(e.touches.length===1&&zs>1){ pan={x:e.touches[0].clientX,y:e.touches[0].clientY,tx:ztx,ty:zty}; } }
+  else if(pan&&e.touches.length===0){ pan=null; }
+};
+window.addEventListener('touchend',endTouch,{capture:true,passive:false});
+window.addEventListener('touchcancel',endTouch,{capture:true,passive:false});
+window.addEventListener('resize',resetZoom);
 
 // computers: one floating island that shows on mouse move and fades when idle
 const island=document.getElementById('island'), ifs=document.getElementById('ifs'), isnd=document.getElementById('isnd'), ipgnum=document.getElementById('ipgnum');
@@ -236,7 +266,7 @@ const firstImgs=[...bookEl.querySelectorAll('img')].slice(0,7);
 let done=0;
 const ready=Promise.all(firstImgs.map(im=>new Promise(res=>{const f=()=>{done++;bar.style.width=(done/firstImgs.length*100)+'%';res()};im.complete?f():(im.onload=im.onerror=f)})));
 ready.then(()=>{
-  pf=new St.PageFlip(bookEl,{width:670,height:840,size:'stretch',minWidth:150,maxWidth:670,minHeight:188,maxHeight:840,showCover:true,usePortrait:false,maxShadowOpacity:.45,flippingTime:900,mobileScrollSupport:false,drawShadow:true});
+  pf=new St.PageFlip(bookEl,{width:670,height:840,size:'stretch',minWidth:150,maxWidth:1340,minHeight:188,maxHeight:1680,showCover:true,usePortrait:false,maxShadowOpacity:.45,flippingTime:900,mobileScrollSupport:false,drawShadow:true});
   pf.loadFromHTML(bookEl.querySelectorAll('.pg')); window.__pf=pf;
   loadEl.style.display='none';
   const update=()=>{
