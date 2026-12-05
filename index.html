@@ -59,6 +59,8 @@ body.fs{gap:6px;padding:6px 8px}body.fs #stage{width:min(1340px,98vw,calc((100vh
 #stage{will-change:transform;position:relative;z-index:1}
 .rail,#island,#tip{z-index:30}
 html,body{overscroll-behavior:none}
+/* double-tap zoom off for controls and page */
+html,body,button,select,input,nav,.rail,#island{touch-action:manipulation}
 #island{display:none}
 @media (orientation:landscape) and (pointer:fine){
  .rail{display:none !important}
@@ -258,6 +260,11 @@ document.getElementById('ipg').addEventListener('submit',e=>{ e.preventDefault()
 const updIsland=()=>{ isnd.innerHTML=soundOn?ICON.snd:ICON.sndx; isnd.setAttribute('aria-label',soundOn?'Turn page sounds off':'Turn page sounds on'); ifs.innerHTML=isFS()?ICON.fsx:ICON.fs; ifs.setAttribute('aria-label',isFS()?'Leave full screen':'Read in full screen'); };
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,updIsland));
 updIsland(); showIsland();
+
+// belt and braces for older iPhones: ignore a quick second tap on any control
+let lastCtl=0;
+document.addEventListener('touchend',e=>{ if(!e.target.closest||!e.target.closest('button,.rail,#island,nav')) return; const n=Date.now(); if(n-lastCtl<350){ e.preventDefault(); const b=e.target.closest('button'); if(b) b.click(); } lastCtl=n; },{passive:false});
+document.addEventListener('dblclick',e=>{ if(e.target.closest&&e.target.closest('button,.rail,#island,nav')) e.preventDefault(); });
 let pf=null;
 const hotFor=i=>HOT.hot.filter(h=>HOT.contentsLeft+(h.side==='R'?1:0)===i).map(h=>'<a class="hot" href="#" data-t="'+h.target+'" style="left:'+(h.x/6.7)+'%;top:'+(h.y/8.4)+'%;width:'+(h.w/6.7)+'%;height:'+(h.h/8.4)+'%" aria-label="Go to '+escH(LABELS[h.target]||'')+'"></a>').join('');
 bookEl.innerHTML=PAGES.map((src,i)=>'<div class="pg" style="position:relative"'+((i===0||i===PAGES.length-1)?' data-density="hard"':'')+'><img src="'+src+'" alt="Page '+(i+1)+'" decoding="async"'+(i>8?' loading="lazy"':'')+'>'+hotFor(i)+'</div>').join('');
